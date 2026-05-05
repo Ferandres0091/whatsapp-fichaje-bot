@@ -1,0 +1,31 @@
+const config = require('./config');
+
+/**
+ * Calcula la distancia entre dos puntos GPS usando la formula de Haversine.
+ * Retorna la distancia en metros.
+ */
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371000; // Radio de la Tierra en metros
+  const toRad = (deg) => (deg * Math.PI) / 180;
+
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLng / 2) * Math.sin(dLng / 2);
+
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+/**
+ * Verifica si una ubicacion esta dentro del radio de la obra.
+ */
+function estaEnZona(lat, lng) {
+  const distancia = haversine(config.obra.lat, config.obra.lng, lat, lng);
+  return distancia <= config.obra.radio;
+}
+
+module.exports = { estaEnZona, haversine };
