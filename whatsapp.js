@@ -1,32 +1,53 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
+const {
+  default: makeWASocket,
+  useMultiFileAuthState,
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+} = require('@whiskeysockets/baileys');
+
 const pino = require('pino');
+const QRCode = require('qrcode');
 
 let sock = null;
 let messageCallback = null;
 
 async function connectWhatsApp(onMessage) {
   messageCallback = onMessage;
+
   const { state, saveCreds } = await useMultiFileAuthState('./auth_info');
+  const { version } = await fetchLatestBaileysVersion();
 
   sock = makeWASocket({
+    version,
     auth: state,
     logger: pino({ level: 'silent' }),
-    printQRInTerminal: true,
+    browser: ['Chrome', 'Windows', '10'],
   });
 
   sock.ev.on('creds.update', saveCreds);
 
-  sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
+  sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+    if (qr) {
+      console.log('Escaneá este QR:\n');
+      QRCode.toString(qr, { type: 'terminal', small: true }, (err, url) => {
+        if (err) return console.error(err);
+        console.log(url);
+      });
+    }
+
     if (connection === 'close') {
       const statusCode = lastDisconnect?.error?.output?.statusCode;
+      console.log('Conexión cerrada. Código:', statusCode);
+
       if (statusCode !== DisconnectReason.loggedOut) {
-        console.log('Reconectando...');
-        connectWhatsApp(onMessage);
+        setTimeout(() => connectWhatsApp(onMessage), 3000);
       } else {
-        console.log('Sesion cerrada. Elimina auth_info/ y reinicia para escanear QR.');
+        console.log('Sesión cerrada. Borrá auth_info y reiniciá.');
       }
-    } else if (connection === 'open') {
-      console.log('Bot conectado a WhatsApp');
+    }
+
+    if (connection === 'open') {
+      console.log('✅ Bot conectado a WhatsApp');
     }
   });
 
